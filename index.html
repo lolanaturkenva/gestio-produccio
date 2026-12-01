@@ -143,6 +143,9 @@ main{max-width:1150px;margin:0 auto;padding:1rem}
 .xl td{padding:2px 10px;text-align:right;border:0;color:#000;font-family:Calibri,'Segoe UI',Arial,sans-serif}
 .xl th:nth-child(2),.xl td:nth-child(2){text-align:left}
 .xl tr.ev td{background:#fff}.xl tr.od td{background:#E2EFDA}.xl tr.sp td{height:14px}
+/* pestaña Plantas: dos columnas como el Excel (nombre · unidades, filas alternas blanco / verde) */
+.xl.plt{min-width:0;width:100%;max-width:440px}.xl.plt td{padding:3px 10px}.xl.plt td:nth-child(1){text-align:left}.xl.plt td:nth-child(2){text-align:right;width:1%;white-space:nowrap}
+.newtag{font-size:.7rem;font-weight:700;padding:.05rem .4rem;border-radius:4px;background:var(--grnS);color:var(--grnT);margin-left:.4rem}
 .esc2{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;align-items:start}
 @media(max-width:800px){.esc2{grid-template-columns:1fr}}
 .esct{width:100%;border-collapse:collapse;table-layout:fixed;font-family:Calibri,'Segoe UI',Arial,sans-serif;font-size:10.5pt}
@@ -322,6 +325,21 @@ details summary{cursor:pointer;font-weight:600;padding:.3rem 0}
       <div class="panel tw" id="resTable"></div>
     </section>
 
+    <!-- PLANTAS (todos los perfiles, solo consulta) -->
+    <section id="sPlant" class="hidden">
+      <div class="panel" id="plWeekBox">
+        <div class="row">
+          <div class="fld"><label data-t="week"></label><select id="plWeek"></select></div>
+          <button class="btn sec" id="bPlRefresh" data-t="refresh"></button>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0" id="plTitle"></h3>
+        <p class="muted" id="plInfo"></p>
+        <div class="tw" id="plTable"></div>
+      </div>
+    </section>
+
     <!-- ARCHIVOS (admin y resultados) -->
     <section id="sFiles" class="hidden">
       <div class="panel">
@@ -372,6 +390,21 @@ details summary{cursor:pointer;font-weight:600;padding:.3rem 0}
           <div id="escWarn" class="err"></div>
           <div class="tw" id="escTable"></div>
           <div class="mact"><button class="btn" id="bUploadEsc" data-t="save"></button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h3 style="margin-top:0" data-t="plUpTitle"></h3>
+        <p class="muted" data-t="plUpHelp"></p>
+        <input type="file" id="filePl" accept=".xlsx,.xls">
+        <div id="plCfg" class="hidden" style="margin-top:1rem">
+          <div class="row" style="margin-bottom:1rem">
+            <div class="fld"><label data-t="year"></label><input id="plYear" type="number" style="width:90px"></div>
+            <div class="fld"><label data-t="weekNum"></label><input id="plWeekN" type="number" min="1" max="53" style="width:80px"></div>
+            <span class="muted" id="plCount"></span>
+          </div>
+          <div id="plWarn" class="err"></div>
+          <div class="tw" id="plUpTable"></div>
+          <div class="mact"><button class="btn" id="bUploadPl" data-t="save"></button></div>
         </div>
       </div>
       <div class="panel">
@@ -435,7 +468,7 @@ details summary{cursor:pointer;font-weight:600;padding:.3rem 0}
 
 <script>
 /* ====== CONFIGURACIÓN ====== */
-const NEED_SRV = 8; // versión mínima de Code.gs que necesita esta app
+const NEED_SRV = 9; // versión mínima de Code.gs que necesita esta app
 const API_URL = 'https://script.google.com/macros/s/AKfycbwhRSY2qFgrgKQxpo-Q5zPSGlHNCnWqG_RTtFF-_BpZv-_DajVzuDtVUD2yVDwlZBbiwA/exec';
 
 /* ====== TEXTOS ====== */
@@ -452,7 +485,8 @@ const T = {
   badWeek:'Indica un año y un número de semana válidos.',noneSel:'No hay artículos seleccionados.',noHeader:'No encuentro la cabecera con «Nombre» y «Unidades» en el Excel.',
   weeksTitle:'Semanas cargadas',escTitle:'Subir escandallo',escHelp:'Selecciona el Excel de escandallos de la semana. Al tocar un artículo en Producción se verá su composición. Si la semana ya tiene escandallo, se sustituye.',escNoHeader:'No encuentro las columnas «nombre», «componente», «nombre», «unidades» en el Excel.',escCount:'{a} artículos con composición',escExists:'La semana {w} ya tiene escandallo: se sustituirá.',escNoNeeds:'La semana {w} todavía no tiene necesidades cargadas.',escMissing:'Artículos de las necesidades sin escandallo:',comps:'Componentes',stemsBunch:'Tallos/ramo',inPlan:'En necesidades',notInWeek:'no está en la semana',confirmEsc:'¿Guardar el escandallo de la semana {w} con {n} artículos?',escCol:'Escandallo',noComp:'No hay escandallo cargado para este artículo en esta semana.',component:'Componente',stem:'Tallo',perBunch:'Ud./ramo',stemsPlanned:'Tallos previstos',stemsLeft:'Tallos que faltan',uploaded:'Subido',items:'Artículos',units:'Unidades',active:'Activa',setActive:'Activar',isActive:'activa',
   article:'Artículo',group:'Grupo',diff:'Diferencia',total:'TOTAL',notInPlan:'fuera de previsión',sel:'Ver',noData:'Sin datos',
-  days:['dom','lun','mar','mié','jue','vie','sáb'],confirmUp:'¿Guardar la semana {w} con {n} artículos?'},
+  days:['dom','lun','mar','mié','jue','vie','sáb'],confirmUp:'¿Guardar la semana {w} con {n} artículos?',
+  tPlant:'Plantas',plTitle:'Necesidades de planta · {w}',plNone:'No hay necesidades de planta cargadas para esta semana.',plNoWeek:'Todavía no hay ninguna semana cargada.',plCount:'{n} artículos',plUpTitle:'Subir necesidades de planta',plUpHelp:'Selecciona el Excel «Calculo de necesidades de expedición PLANTA». Salen marcados solo los artículos nuevos (los que no habían aparecido en otras semanas); marca o desmarca los que quieras. Los marcados se verán en la pestaña Plantas. Si la semana ya tiene plantas, se sustituyen.',plExists:'La semana {w} ya tiene necesidades de planta: se sustituirán.',plNew:'nuevo',confirmPl:'¿Guardar las necesidades de planta de la semana {w} con {n} artículos?',plOldSrv:'Para ver las plantas hay que publicar la nueva versión del Code.gs (versión 9).',plCol:'Plantas'},
  ca:{appTitle:'Control de Producció',noDays:'Sense producció anotada',sumTitle:'Resum per article',sumIn:'A les necessitats de la setmana ({n})',sumOut:'No són a les necessitats de la setmana ({n})',sumAll:'Articles de l’escandall ({n})',preview:'Vista prèvia (encara no està desat)',exportX:'Exportar Excel',loadingTxt:'Carregant…',retry:'Tornar-ho a provar',srvErr:'L’Apps Script ha retornat un error. Revisa que estigui publicat en la darrera versió.',slowErr:'El Sheets triga massa a respondre. Torna-ho a provar.',renderErr:'Error en mostrar els resultats',offline:'Sense connexió: es mostren les darreres dades desades.',vRamos:'Rams',vTallos:'Tiges',markDone:'Marcar com a completat',markDoneQ:'Vols marcar {a} com a completat? S’anotaran {c}.',m_completo:'completat',tPerBunch:'T/R',sumar:'Sumar',restar:'Restar',history:'Historial d’anotacions',m_resta:'resta',tRamosPU:'Rams fets / previstos',tUsedOf:'tiges utilitzades de',tPlannedW:'previstes',tLeftW:'falten',tTypes:'tipus de tija',tNoEsc:'No hi ha escandall carregat per a aquesta setmana: no es poden calcular les tiges.',tSinEsc:'Articles sense escandall (no se’n compten les tiges):',tPrev:'Previstes',tUsed:'Utilitzades',tLeft:'Falten',tArt1:'article',tArts:'articles',tNone:'No hi ha tiges per mostrar.',notSaved:'No s’ha desat. Revisa que l’Apps Script estigui publicat en la darrera versió.',oldSrv:'L’Apps Script publicat no és la darrera versió: publica una nova versió del Code.gs.',carros:'Carros',cubos:'Cubs',carro1:'carro',carrosL:'carros',cubo1:'cub',cubosL:'cubs',ramosL:'rams',ramo1:'ram',noPc:'Aquest article no té P/c a les necessitats: no es pot calcular.',plannedS:'Previst',madeS:'Fet:',madeL:'Fet',m_carros:'carros/cubs',enter:'Entrar',connecting:'Connectant…',pwdPh:'Contrasenya',logout:'Sortir',badPwd:'Contrasenya incorrecta',netErr:'Error de connexió. Torna-ho a provar.',
   tProd:'Producció',tRes:'Resultats',tUp:'Necessitats',tFiles:'Arxius',refreshed:'Dades actualitzades des del Sheets',goUp:'Anar a Necessitats per pujar-lo',fNecTitle:'Necessitats de producció',fEscTitle:'Escandall',fNoNec:'No hi ha necessitats carregades per a aquesta setmana.',fNoEsc:'No hi ha escandall carregat per a aquesta setmana.',fUploaded:'Pujat el {d}',fNecCount:'{n} files',fEscCount:'{n} articles',fLeft:'Columna esquerra ({n} articles)',fRight:'Columna dreta ({n} articles)',fExcl:'Articles no inclosos al resultat ({n})',fNeedNec:'puja les necessitats d’aquesta setmana per veure’l repartit en dues columnes',fOld:'Aquesta setmana es va pujar abans de desar totes les files de l’Excel: només es veuen els rams que es van marcar. Torna a pujar l’arxiu per veure’l complet.',week:'Setmana',year:'Any',weekNum:'Núm. setmana',refresh:'Actualitzar',export:'Exportar a Excel',
   noActive:'Encara no hi ha necessitats de producció carregades.',planned:'Previst',made:'Fabricat',pending:'Pendent',progress:'Compliment',
@@ -465,7 +499,8 @@ const T = {
   badWeek:'Indica un any i un número de setmana vàlids.',noneSel:'No hi ha articles seleccionats.',noHeader:'No trobo la capçalera amb «Nombre» i «Unidades» a l’Excel.',
   weeksTitle:'Setmanes carregades',escTitle:'Pujar escandall',escHelp:'Selecciona l’Excel d’escandalls de la setmana. En tocar un article a Producció es veurà la seva composició. Si la setmana ja té escandall, se substitueix.',escNoHeader:'No trobo les columnes «nombre», «componente», «nombre», «unidades» a l’Excel.',escCount:'{a} articles amb composició',escExists:'La setmana {w} ja té escandall: se substituirà.',escNoNeeds:'La setmana {w} encara no té necessitats carregades.',escMissing:'Articles de les necessitats sense escandall:',comps:'Components',stemsBunch:'Tiges/ram',inPlan:'A necessitats',notInWeek:'no és a la setmana',confirmEsc:'Desar l’escandall de la setmana {w} amb {n} articles?',escCol:'Escandall',noComp:'No hi ha escandall carregat per a aquest article aquesta setmana.',component:'Component',stem:'Tija',perBunch:'Ut./ram',stemsPlanned:'Tiges previstes',stemsLeft:'Tiges que falten',uploaded:'Pujat',items:'Articles',units:'Unitats',active:'Activa',setActive:'Activar',isActive:'activa',
   article:'Article',group:'Grup',diff:'Diferència',total:'TOTAL',notInPlan:'fora de previsió',sel:'Veure',noData:'Sense dades',
-  days:['dg','dl','dt','dc','dj','dv','ds'],confirmUp:'Desar la setmana {w} amb {n} articles?'}
+  days:['dg','dl','dt','dc','dj','dv','ds'],confirmUp:'Desar la setmana {w} amb {n} articles?',
+  tPlant:'Plantes',plTitle:'Necessitats de planta · {w}',plNone:'No hi ha necessitats de planta carregades per a aquesta setmana.',plNoWeek:'Encara no hi ha cap setmana carregada.',plCount:'{n} articles',plUpTitle:'Pujar necessitats de planta',plUpHelp:'Selecciona l’Excel «Calculo de necesidades de expedición PLANTA». Surten marcats només els articles nous (els que no havien aparegut en altres setmanes); marca o desmarca els que vulguis. Els marcats es veuran a la pestanya Plantes. Si la setmana ja té plantes, se substitueixen.',plExists:'La setmana {w} ja té necessitats de planta: se substituiran.',plNew:'nou',confirmPl:'Desar les necessitats de planta de la setmana {w} amb {n} articles?',plOldSrv:'Per veure les plantes cal publicar la nova versió del Code.gs (versió 9).',plCol:'Plantes'}
 };
 
 /* ====== ESTADO ====== */
@@ -584,10 +619,10 @@ $('pwd').addEventListener('keydown', e => { if (e.key==='Enter') $('bLogin').cli
 $('bOut').onclick = () => { lsSet('cp_pwd', null); try{localStorage.removeItem('cp_cache')}catch(e){} S.pwd=''; S.role=null; location.reload(); };
 
 /* ====== PESTAÑAS ====== */
-function tabsFor(){ return S.role==='admin' ? ['prod','res','up','files'] : S.role==='produccion' ? ['prod'] : ['res','files']; }
+function tabsFor(){ return S.role==='admin' ? ['prod','plant','res','up','files'] : S.role==='produccion' ? ['prod','plant'] : ['res','plant','files']; }
 function renderTabs(){
   const tb = tabsFor();
-  $('tabs').innerHTML = tb.length>1 ? tb.map(k => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${t({prod:'tProd',res:'tRes',up:'tUp',files:'tFiles'}[k])}</button>`).join('') : '';
+  $('tabs').innerHTML = tb.length>1 ? tb.map(k => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${t({prod:'tProd',plant:'tPlant',res:'tRes',up:'tUp',files:'tFiles'}[k])}</button>`).join('') : '';
   $('hWeek').textContent = S.active ? wkLabel(S.active) : '';
   $('hWeek').classList.toggle('hidden', !S.active);
   $('tabsw').classList.toggle('hidden', tb.length<=1);
@@ -599,17 +634,19 @@ $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) open
 function showTab(k){   // muestra una pestaña con los datos que ya hay, sin pedir nada al servidor
   if (!tabsFor().includes(k)) k = tabsFor()[0];
   S.tab = k; renderTabs();
-  ['sProd','sRes','sUp','sFiles'].forEach(id => $(id).classList.add('hidden'));
-  $({prod:'sProd',res:'sRes',up:'sUp',files:'sFiles'}[k]).classList.remove('hidden');
+  ['sProd','sPlant','sRes','sUp','sFiles'].forEach(id => $(id).classList.add('hidden'));
+  $({prod:'sProd',plant:'sPlant',res:'sRes',up:'sUp',files:'sFiles'}[k]).classList.remove('hidden');
   if (k==='prod') renderProd();
+  if (k==='plant') renderPlant();
 }
 async function openTab(k){
   if (!tabsFor().includes(k)) k = tabsFor()[0];
   S.tab = k; renderTabs();
-  ['sProd','sRes','sUp','sFiles'].forEach(id => $(id).classList.add('hidden'));
+  ['sProd','sPlant','sRes','sUp','sFiles'].forEach(id => $(id).classList.add('hidden'));
   clearInterval(S.poll);
   try {
     if (k==='prod') { $('sProd').classList.remove('hidden'); await loadProd(); S.poll = setInterval(() => { if(!S.modal && !S.compOpen && !document.hidden) loadProd(true); }, 30000); }
+    if (k==='plant'){ $('sPlant').classList.remove('hidden'); await loadPlant(); }
     if (k==='res')  { $('sRes').classList.remove('hidden'); $('resTable').innerHTML = `<p class="muted">${t('loadingTxt')}</p>`; await loadWeeks(); fillResWeek(); await loadRes(); }
     if (k==='up')   { $('sUp').classList.remove('hidden'); renderWeeks(); await loadWeeks(true); renderWeeks(); }
     if (k==='files'){ $('sFiles').classList.remove('hidden'); await loadWeeks(); fillWeekSel($('fWeek')); await loadFiles(); }
@@ -618,7 +655,7 @@ async function openTab(k){
     if (k==='res') { $('resTable').innerHTML = `<p class="err" style="text-align:left">${esc(errMsg(e))}</p><button class="btn sec" id="bResRetry">${t('retry')}</button>`; $('bResRetry').onclick = () => openTab('res'); }
   }
 }
-function renderCurrent(){ if(S.tab==='prod') renderProd(); if(S.tab==='res') { fillResWeek(); renderRes(); } if(S.tab==='up'){ renderWeeks(); renderUpTable(); } if(S.tab==='files'){ fillWeekSel($('fWeek')); renderFiles(); } }
+function renderCurrent(){ if(S.tab==='prod') renderProd(); if(S.tab==='res') { fillResWeek(); renderRes(); } if(S.tab==='up'){ renderWeeks(); renderUpTable(); } if(S.tab==='files'){ fillWeekSel($('fWeek')); renderFiles(); } if(S.tab==='plant') renderPlant(); }
 
 /* ====== PRODUCCIÓN ====== */
 async function loadProd(silent){
@@ -1025,8 +1062,8 @@ $('bUpload').onclick = async () => {
   } catch(e){ toast(errMsg(e), true); }
 };
 function renderWeeks(){
-  $('weeksTable').innerHTML = S.weeks.length ? `<table><thead><tr><th>${t('week')}</th><th>${t('items')}</th><th>${t('units')}</th><th>${t('uploaded')}</th><th>${t('escCol')}</th><th>${t('active')}</th></tr></thead><tbody>
-   ${S.weeks.map(w=>`<tr><td>${esc(wkLabel(w.week))}</td><td>${fmt(w.articulos)}</td><td>${fmt(w.unidades)}</td><td>${esc(w.subido)}</td><td>${w.escandallo?'✓ '+fmt(w.escandallo):'—'}</td>
+  $('weeksTable').innerHTML = S.weeks.length ? `<table><thead><tr><th>${t('week')}</th><th>${t('items')}</th><th>${t('units')}</th><th>${t('uploaded')}</th><th>${t('escCol')}</th><th>${t('plCol')}</th><th>${t('active')}</th></tr></thead><tbody>
+   ${S.weeks.map(w=>`<tr><td>${esc(wkLabel(w.week))}</td><td>${fmt(w.articulos)}</td><td>${fmt(w.unidades)}</td><td>${esc(w.subido)}</td><td>${w.escandallo?'✓ '+fmt(w.escandallo):'—'}</td><td>${w.plantas?'✓ '+fmt(w.plantas):'—'}</td>
    <td>${w.week===S.active?'✓':`<button class="btn sec" style="padding:.2rem .6rem;font-size:.8rem" data-act="${esc(w.week)}">${t('setActive')}</button>`}</td></tr>`).join('')}</tbody></table>` : `<p class="muted">${t('noData')}</p>`;
 }
 $('weeksTable').onclick = async e => {
@@ -1329,6 +1366,104 @@ $('bXEsc').onclick = async () => {
   const base = V.esc.archivo || 'ESCANDALLOS DEL TIPO EXPEDICION - Carga semanal.xlsx';
   const dot = base.lastIndexOf('.'), nm = dot >= 0 ? base.slice(0, dot) : base, ext = dot >= 0 ? base.slice(dot) : '.xlsx';
   await saveBook(wb, w && !new RegExp('(^|[\\s_-])W' + w + '$', 'i').test(nm) ? `${nm} W${w}${ext}` : `${nm}${ext}`);
+};
+
+/* ====== PLANTAS (consulta) ====== */
+// Muestra los artículos de planta marcados al subir el Excel, con nombre y unidades, como en el Excel.
+// Producción ve la semana activa; admin y resultados pueden elegir la semana.
+S.plData = null;
+const plCanPick = () => S.role === 'admin' || S.role === 'resultados';
+function plSelWeek(){ return (plCanPick() && $('plWeek').value) || S.active || (S.weeks[0]||{}).week || ''; }
+async function loadPlant(){
+  $('plWeekBox').classList.toggle('hidden', !plCanPick());
+  if (plCanPick()) { await loadWeeks(); const cur = $('plWeek').value || S.active || (S.weeks[0]||{}).week || ''; fillWeekSel($('plWeek')); $('plWeek').value = cur; }
+  const wk = plSelWeek();
+  if (S.data && S.data.week === wk) { S.plData = S.data; renderPlant(); }   // se enseña ya lo que hay y se actualiza
+  if (!wk) { S.plData = null; renderPlant(); return; }
+  S.plData = await api('getWeek', { week: wk });
+  renderPlant();
+}
+function renderPlant(){
+  const D = S.plData, wk = plSelWeek();
+  $('plTitle').textContent = wk ? t('plTitle', { w: wkLabel(wk) }) : t('tPlant');
+  if (!wk) { $('plInfo').textContent = ''; $('plTable').innerHTML = `<p class="muted">${t('plNoWeek')}</p>`; return; }
+  if (!D || D.week !== wk) { $('plInfo').textContent = ''; $('plTable').innerHTML = `<p class="muted">${t('loadingTxt')}</p>`; return; }
+  if (!D.plantas) { $('plInfo').textContent = ''; $('plTable').innerHTML = `<p class="muted">${t('plOldSrv')}</p>`; return; }
+  if (!D.plantas.length) { $('plInfo').textContent = ''; $('plTable').innerHTML = `<p class="muted">${t('plNone')}</p>`; return; }
+  $('plInfo').textContent = t('plCount', { n: D.plantas.length }) + (D.plSubido ? ' · ' + t('fUploaded', { d: D.plSubido }) : '');
+  $('plTable').innerHTML = `<table class="xl plt"><tbody>${D.plantas.map((p,i) => `<tr class="${i%2?'od':'ev'}"><td>${esc(p.articulo)}</td><td>${Math.round(p.unidades)}</td></tr>`).join('')}</tbody></table>`;
+}
+$('plWeek').onchange = () => loadPlant().catch(e => toast(errMsg(e), true));
+$('bPlRefresh').onclick = () => loadPlant().catch(e => toast(errMsg(e), true));
+
+/* ====== SUBIR NECESIDADES DE PLANTA ====== */
+// Excel «Calculo de necesidades de expedición PLANTA»: columnas Arttículo · P/c · Nombre · Unidades · … · Tipo registro.
+// Salen marcados solo los artículos que no aparecieron en ninguna otra semana; Lola puede cambiar la selección.
+S.plItems = null; S.plKnown = {}; S.plFile = '';
+const plKey = x => (x.codigo || x.articulo.toUpperCase().replace(/\s+/g,' '));
+function plIsNew(x, wk){ const ws = S.plKnown[plKey(x)] || {}; return !Object.keys(ws).some(w => w !== wk); }
+// marcado por defecto: los nuevos; si se vuelve a subir una semana que ya tenía plantas, lo que ya estaba en esa semana conserva cómo se dejó
+function plDefSel(x, wk){ const ws = S.plKnown[plKey(x)] || {}; return wk in ws ? ws[wk] === 1 : plIsNew(x, wk); }
+$('filePl').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  $('plWarn').textContent = '';
+  try {
+    await needXLSX();
+    const wb = XLSX.read(await f.arrayBuffer(), { type:'array' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rows = XLSX.utils.sheet_to_json(ws, { header:1, defval:null, raw:true });
+    let hi = -1, col = {};
+    for (let i=0; i<rows.length && hi<0; i++){
+      const r = rows[i].map(norm);
+      if (r.includes('nombre') && r.includes('unidades')) { hi = i; r.forEach((h,j) => { if (h && col[h]==null) col[h]=j; }); }
+    }
+    if (hi < 0) { $('plWarn').textContent = t('noHeader'); $('plCfg').classList.remove('hidden'); S.plItems = null; renderPlUpTable(); return; }
+    const iArt = rows[hi].map(norm).findIndex(h => /^art+iculo$/.test(h));   // «Arttículo» (así viene en el Excel) o «Artículo»
+    const iTipo = col['tiporegistro'];
+    const items = [];
+    for (let i=hi+1; i<rows.length; i++){
+      const r = rows[i], nm = cellStr(r[col['nombre']]).replace(/\s+/g,' ').trim();
+      if (!nm) continue;
+      const tipo = iTipo!=null ? norm(cellStr(r[iTipo])) : '';
+      if (tipo.startsWith('total') || norm(nm)==='total') continue;   // fila TOTAL del Excel
+      items.push({ codigo: iArt>=0 ? cellStr(r[iArt]) : '', articulo: nm, unidades: Number(r[col['unidades']])||0 });
+    }
+    S.plFile = f.name;
+    const m = /W\s*(\d{1,2})/i.exec(f.name);
+    $('plWeekN').value = m ? Number(m[1]) : '';
+    $('plYear').value = new Date().getFullYear();
+    const k = await api('plantKnown');
+    S.plKnown = k.known || {};
+    const wk = plWeekKey();
+    items.forEach(x => { x.nuevo = plIsNew(x, wk); x.sel = plDefSel(x, wk); x.touched = false; });
+    S.plItems = items;
+    $('plCfg').classList.remove('hidden');
+    renderPlUpTable();
+  } catch(err){ toast(errMsg(err), true); }
+};
+function plWeekKey(){ const y = Number($('plYear').value), w = Number($('plWeekN').value); return (y>2000 && w>=1 && w<=53) ? `${y}-W${String(w).padStart(2,'0')}` : ''; }
+function renderPlUpTable(){
+  const it = S.plItems;
+  if (!it) { $('plUpTable').innerHTML=''; $('plCount').textContent=''; return; }
+  $('plCount').textContent = t('selCount', { a: it.filter(x=>x.sel).length, b: it.length });
+  const wk = plWeekKey(), w = S.weeks.find(x => x.week===wk);
+  $('plWarn').textContent = w && w.plantas ? t('plExists', { w: wkLabel(wk) }) : '';
+  $('plUpTable').innerHTML = `<table><thead><tr><th style="text-align:center">${t('sel')}</th><th style="text-align:left">${t('article')}</th><th>${t('units')}</th></tr></thead><tbody>
+   ${it.map((x,i)=>`<tr style="${x.sel?'':'opacity:.5'}"><td style="text-align:center"><input type="checkbox" data-pi="${i}" ${x.sel?'checked':''}></td><td style="text-align:left">${esc(x.articulo)}${x.nuevo?`<span class="newtag">${t('plNew')}</span>`:''}</td><td>${fmt(x.unidades)}</td></tr>`).join('')}</tbody></table>`;
+}
+$('plUpTable').onchange = e => { const c = e.target.closest('[data-pi]'); if (c) { const x = S.plItems[c.dataset.pi]; x.sel = c.checked; x.touched = true; renderPlUpTable(); } };
+// al cambiar la semana se recalcula qué es nuevo (sin tocar lo que Lola ya ha marcado o desmarcado a mano)
+$('plWeekN').oninput = $('plYear').oninput = () => { if (!S.plItems) return; const wk = plWeekKey(); S.plItems.forEach(x => { x.nuevo = plIsNew(x, wk); if (!x.touched) x.sel = plDefSel(x, wk); }); renderPlUpTable(); };
+$('bUploadPl').onclick = async () => {
+  const wk = plWeekKey(); if (!wk) { toast(t('badWeek'), true); return; }
+  const n = (S.plItems||[]).filter(x=>x.sel).length; if (!n) { toast(t('noneSel'), true); return; }
+  if (!await confirmBox(t('confirmPl', { w: wkLabel(wk), n }))) return;
+  try {
+    const r = await api('uploadPlant', { week: wk, archivo: S.plFile, items: S.plItems.map(x => ({ codigo:x.codigo, articulo:x.articulo, unidades:x.unidades, visible: !!x.sel })) });
+    S.weeks = r.weeks; S.weeksAt = Date.now(); renderWeeks();
+    S.plItems = null; $('filePl').value=''; $('plCfg').classList.add('hidden');
+    toast(t('saved'));
+  } catch(e){ toast(errMsg(e), true); }
 };
 
 /* ====== INICIO ====== */
